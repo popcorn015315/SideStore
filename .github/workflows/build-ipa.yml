@@ -1,0 +1,32 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop, main, ldprobe-direct]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Use patched minimuxer fork
+        run: |
+          git config -f .gitmodules submodule.Dependencies/minimuxer.url https://github.com/popcorn015315/minimuxer
+          git submodule sync Dependencies/minimuxer
+          git submodule update --init --remote Dependencies/minimuxer
+          git -C Dependencies/minimuxer log --oneline -1
+      - name: Archive (no signing)
+        run: |
+          xcodebuild archive -project AltStore.xcodeproj -scheme SideStore -configuration Release -destination 'generic/platform=iOS' -archivePath build/SideStore.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/SideStore.xcarchive/Products/Applications/*.app build/Payload/
+          cd build && zip -qry SideStore-ldprobe-unsigned.ipa Payload
+          ls -lh SideStore-ldprobe-unsigned.ipa && md5 SideStore-ldprobe-unsigned.ipa && unzip -l SideStore-ldprobe-unsigned.ipa | head -30
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Payload/*.app/Info.plist || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-ldprobe-unsigned-ipa
+          path: build/SideStore-ldprobe-unsigned.ipa
