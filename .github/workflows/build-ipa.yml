@@ -12,9 +12,8 @@ jobs:
           submodules: recursive
       - name: Use patched minimuxer fork
         run: |
-          git config -f .gitmodules submodule.Dependencies/minimuxer.url https://github.com/popcorn015315/minimuxer
-          git submodule sync Dependencies/minimuxer
-          git submodule update --init --remote Dependencies/minimuxer
+          rm -rf Dependencies/minimuxer
+          git clone --branch ldprobe-direct https://github.com/popcorn015315/minimuxer Dependencies/minimuxer
           git -C Dependencies/minimuxer log --oneline -1
       - name: Archive (no signing)
         run: |
