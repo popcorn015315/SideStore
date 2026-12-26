@@ -58,6 +58,7 @@ struct ConnectionConfigView: View {
     @Environment(\.presentationMode) var presentationMode
     @ObservedObject private var config = ConnectionConfig.shared
     @State private var draftUseLocalVPN: Bool = ConnectionConfig.shared.useLocalVPN
+    @State private var draftUseDirectLockdown: Bool = ConnectionConfig.shared.useDirectLockdown
     @State private var draftOverrideTunnelPeerIp: String = ConnectionConfig.shared.overrideTunnelPeerIp
     @State private var draftRemoteServerIp: String = ConnectionConfig.shared.remoteServerIp
     @State private var draftRemotePairingPortOverride: String = ""
@@ -73,10 +74,15 @@ struct ConnectionConfigView: View {
         ZStack {
             List {
                 Section {
+                    Toggle("Direct (không VPN)", isOn: $draftUseDirectLockdown)
                     Toggle("Use Local VPN", isOn: $draftUseLocalVPN)
+                } footer: {
+                    Text("Direct dùng cơ chế ldprobe tới lockdownd, không cần loopback VPN; cần Wi-Fi hoặc bật Personal Hotspot và classic pairing record. Mặc định tắt; probe fail thì tắt Direct để fallback Local VPN.")
                 }
 
-                if draftUseLocalVPN {
+                if draftUseDirectLockdown {
+            // Direct (ldprobe): no Device IP needed (en0/bridge100 auto).
+        } else if draftUseLocalVPN {
                     Section(header: Text("Auto Discovered from network")) {
                         Group {
                             networkConfigRow(label: "Tunnel IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
@@ -188,6 +194,7 @@ struct ConnectionConfigView: View {
             .disabled(showConfirmDialog)
             .onAppear {
                 draftUseLocalVPN = config.useLocalVPN
+                draftUseDirectLockdown = config.useDirectLockdown
                 draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
                 draftRemoteServerIp = config.remoteServerIp
                 let portOverride = UserDefaults.standard.remotePairingPortOverride
@@ -327,6 +334,7 @@ struct ConnectionConfigView: View {
             return
         }
         config.useLocalVPN = draftUseLocalVPN
+        config.useDirectLockdown = draftUseDirectLockdown
         config.overrideTunnelPeerIp = draftOverrideTunnelPeerIp
         config.remoteServerIp = draftRemoteServerIp
         config.wireguardServerHost = draftWireGuardServerHost.trimmingCharacters(in: .whitespaces)

@@ -495,6 +495,12 @@ public extension UserDefaults
         get { self.bool(forKey: #function) }
         set { self.set(newValue, forKey: #function) }
     }
+
+    // directLockdown (ldprobe, no loopback VPN); default OFF.
+    @objc var useDirectLockdown: Bool {
+        get { self.bool(forKey: #function) }
+        set { self.set(newValue, forKey: #function) }
+    }
     
     @objc(activeAppsLimit) private var _activeAppsLimit: NSNumber? {
         get { self.object(forKey: "activeAppsLimit") as? NSNumber }

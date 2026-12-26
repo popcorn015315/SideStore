@@ -38,6 +38,11 @@ final class ConnectionConfig: ObservableObject {
         didSet { Self.useLocalVPNStorage = useLocalVPN }
     }
 
+    // Direct (không VPN) via ldprobe; default OFF, fallback localVPN.
+    @Published var useDirectLockdown: Bool = useDirectLockdownStorage {
+        didSet { Self.useDirectLockdownStorage = useDirectLockdown }
+    }
+
     @Published var wireguardServerHost: String = wireguardServerHostStorage {
         didSet { Self.wireguardServerHostStorage = wireguardServerHost }
     }
@@ -59,6 +64,11 @@ final class ConnectionConfig: ObservableObject {
     private static var useLocalVPNStorage: Bool {
         get { UserDefaults.standard.useLocalVPN }
         set { UserDefaults.standard.useLocalVPN = newValue }
+    }
+
+    private static var useDirectLockdownStorage: Bool {
+        get { UserDefaults.standard.useDirectLockdown }
+        set { UserDefaults.standard.useDirectLockdown = newValue }
     }
 
     private static var wireguardServerHostStorage: String {
