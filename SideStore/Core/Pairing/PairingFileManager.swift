@@ -153,6 +153,17 @@ final class PairingFileManager: NSObject {
         }
         try contents.write(to: destinationURL, atomically: true, encoding: .utf8)
         debugLog("[PairingFile] Saved \(parsed.mode.rawValue) pairing file to: \(destinationURL.path)")
+        // A combined pairing file holds both records; save the other kind too
+        // so Direct lockdown mode finds its record without a second import.
+        let otherMode: PairingProtocol = parsed.mode == .rppairing ? .lockdown : .rppairing
+        if (try? parse(content: contents, preferred: otherMode)) != nil {
+            let otherURL = pairingFileURL(for: otherMode)
+            if fm.fileExists(atPath: otherURL.path) {
+                try? fm.removeItem(at: otherURL)
+            }
+            try? contents.write(to: otherURL, atomically: true, encoding: .utf8)
+            debugLog("[PairingFile] Also saved \(otherMode.rawValue) pairing file to: \(otherURL.path)")
+        }
         UserDefaults.standard.isPairingReset = false
         return parsed
     }
