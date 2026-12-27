@@ -154,6 +154,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
         for attempt in 1...20 {
             if attempt > 1 {
                 AnisetteConfigManager.shared.anisetteAdiBlob = nil
+                AnisetteConfigManager.shared.anisetteIdentifier = UUID().uuidString
                 AnisetteDataManager.shared.clearCache()
                 debugLog("[SignInOperation] Retrying sign-in with fresh anisette identity (attempt \(attempt)/20)")
             }
@@ -178,7 +179,7 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
                 AuthManager.shared.password = password
                 return (account, session)
             } catch let error as ServerError {
-                if case .underlyingError(let code, _) = error, code == -29004 {
+                if case .underlyingError(let code, _) = error, code == -29004 || code == -22410 || code == -45061 {
                     lastError = error
                     continue
                 }
