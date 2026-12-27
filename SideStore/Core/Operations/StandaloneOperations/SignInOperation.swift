@@ -144,31 +144,48 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
     
     private func signIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
         self.appleIDEmailAddress = appleID
-        
-        let anisetteData = try await self.getAnisetteData()
         let handler = self.signInHandler
-        
         let xcodeVersion = await AnisetteConfigManager.shared.resolvedXcodeVersion()
 
-        let (account, session) = try await AuthManager.shared.signIn(
-            appleID: appleID,
-            password: password,
-            anisetteData: anisetteData,
-            xcodeVersion: xcodeVersion,
-            accountRepairHandler: { url, message in
-                await handler.accountRepair(url: url, message: message)
-            },
-            verificationHandler: { request in
-                try await handler.verificationCode(for: request)
+        // Apple rejects most freshly provisioned anisette identities with
+        // -29004 (environment mismatch); only about 1 in 12 is accepted.
+        // Retry with a fresh identity instead of failing after one attempt.
+        var lastError: Error?
+        for attempt in 1...20 {
+            if attempt > 1 {
+                AnisetteConfigManager.shared.anisetteAdiBlob = nil
+                AnisetteDataManager.shared.clearCache()
+                debugLog("[SignInOperation] Retrying sign-in with fresh anisette identity (attempt \(attempt)/20)")
             }
-        )
+            do {
+                let anisetteData = try await self.getAnisetteData()
+                let (account, session) = try await AuthManager.shared.signIn(
+                    appleID: appleID,
+                    password: password,
+                    anisetteData: anisetteData,
+                    xcodeVersion: xcodeVersion,
+                    accountRepairHandler: { url, message in
+                        await handler.accountRepair(url: url, message: message)
+                    },
+                    verificationHandler: { request in
+                        try await handler.verificationCode(for: request)
+                    }
+                )
         
-        AuthManager.shared.adsid = session.dsid
-        AuthManager.shared.xcodeToken = session.authToken
-        AuthManager.shared.currentAppleID = appleID
-        AuthManager.shared.password = password
-        
-        return (account, session)
+                AuthManager.shared.adsid = session.dsid
+                AuthManager.shared.xcodeToken = session.authToken
+                AuthManager.shared.currentAppleID = appleID
+                AuthManager.shared.password = password
+                return (account, session)
+            } catch let error as ServerError {
+                if case .underlyingError(let code, _) = error, code == -29004 {
+                    lastError = error
+                    continue
+                }
+                throw error
+            }
+        }
+        throw lastError ?? OperationError.cancelled
     }
 
 
