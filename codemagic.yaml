@@ -1,0 +1,43 @@
+workflows:
+  sidestore-unsigned:
+    name: SideStore ldprobe unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Use patched minimuxer fork
+        script: |
+          git submodule update --init --recursive
+          rm -rf Dependencies/minimuxer
+          git clone --branch ldprobe-direct https://github.com/popcorn015315/minimuxer Dependencies/minimuxer
+          git -C Dependencies/minimuxer log --oneline -1
+      - name: Fix anisette client identity
+        script: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('Dependencies/SideSign/Sources/Constants.swift')
+          s = p.read_text()
+          s = s.replace('public static let defaultClientInfo     = AnisetteConstants.defaultClientInfo', 'public static let defaultClientInfo     = "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"')
+          s = s.replace('public static let defaultUserAgent      = AnisetteConstants.defaultUserAgent', 'public static let defaultUserAgent      = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)"')
+          a = pathlib.Path('Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift')
+          t = a.read_text()
+          t = t.replace('"X-MMe-Client-Info": anisetteData.clientInfo,', '"X-MMe-Client-Info": anisetteData.clientInfo,\n            "X-Apple-I-Client-Bundle-Id": "com.SideStore.SideStore",\n            "X-Apple-Client-App-Name": "SideStore",')
+          a.write_text(t)
+          print('app headers patched' if 'X-Apple-Client-App-Name' in a.read_text() else 'APP HEADER PATCH FAILED')
+          p.write_text(s)
+          print('patched' if 'Mac OS X;26.6' in p.read_text() else 'PATCH FAILED')
+          PY
+          grep -n 'defaultClientInfo\|defaultUserAgent' Dependencies/SideSign/Sources/Constants.swift
+          grep -n 'X-Apple-Client-App-Name' Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift
+      - name: Archive (no signing)
+        script: |
+          xcodebuild archive -project AltStore.xcodeproj -scheme SideStore -configuration Release -destination 'generic/platform=iOS' -archivePath build/SideStore.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Package unsigned IPA
+        script: |
+          mkdir -p build/Payload
+          cp -R build/SideStore.xcarchive/Products/Applications/SideStore.app build/Payload/
+          cd build && zip -qry SideStore-ldprobe-unsigned.ipa Payload
+          ls -lh SideStore-ldprobe-unsigned.ipa && md5 SideStore-ldprobe-unsigned.ipa
+    artifacts:
+      - build/SideStore-ldprobe-unsigned.ipa
