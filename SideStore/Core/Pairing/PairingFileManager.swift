@@ -153,7 +153,7 @@ final class PairingFileManager: NSObject {
         }
         try contents.write(to: destinationURL, atomically: true, encoding: .utf8)
         debugLog("[PairingFile] Saved \(parsed.mode.rawValue) pairing file to: \(destinationURL.path)")
-        // Direct relay-port persistence build. A combined pairing file holds both records; save the other kind too
+        // Direct diagnostic build. A combined pairing file holds both records; save the other kind too
         // so Direct lockdown mode finds its record without a second import.
         let otherMode: PairingProtocol = parsed.mode == .rppairing ? .lockdown : .rppairing
         if (try? parse(content: contents, preferred: otherMode)) != nil {
