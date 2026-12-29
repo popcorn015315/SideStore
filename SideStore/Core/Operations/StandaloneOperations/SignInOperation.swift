@@ -150,6 +150,10 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
         // Apple rejects most freshly provisioned anisette identities with
         // -29004 (environment mismatch); only about 1 in 12 is accepted.
         // Retry with a fresh identity instead of failing after one attempt.
+        // Tapping Sign in immediately after entering the screen races
+        // anisette provisioning and draws a bad response; give it a
+        // moment to settle before the first attempt.
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
         var lastError: Error?
         for attempt in 1...20 {
             if attempt > 1 {
