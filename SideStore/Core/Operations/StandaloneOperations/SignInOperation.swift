@@ -184,6 +184,15 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
                     continue
                 }
                 throw error
+            } catch {
+                // A fresh anisette identity often draws a generic
+                // "bad response from the server" instead of -29004;
+                // treat it the same and retry with a new identity.
+                if "\(error)".localizedCaseInsensitiveContains("bad response") {
+                    lastError = error
+                    continue
+                }
+                throw error
             }
         }
         throw lastError ?? OperationError.cancelled
